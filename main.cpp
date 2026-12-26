@@ -1,132 +1,149 @@
-#include <cstddef>
+#include <iostream>
 #include <cstdlib>
 #include <ctime>
-#include <iostream>
+using namespace std;
 
-class Room {
-private:
+
+
+class Room { // builds out the map and what the player interacts with
+
+private: 
+    char** map; // a "double pointer" the map is an array of rows so the first * points to the first row and the second allows access to the @ symbol
     int rows;
-    int columns;
-    char* map;
-
-    std::size_t index(int row, int column) const {
-        return static_cast<std::size_t>(row) * columns + column;
-    }
+    int cols;
 
 public:
-    Room(int rows, int columns)
-        : rows(rows),
-          columns(columns),
-          map(new char[static_cast<std::size_t>(rows) * columns]) {
-        for (int row = 0; row < rows; ++row) {
-            for (int column = 0; column < columns; ++column) {
-                bool border = row == 0 || row == rows - 1 ||
-                              column == 0 || column == columns - 1;
+    Room(int r, int c) {
+        rows = r;
+        cols = c;
 
-                bool startingArea = (row == 1 && column <= 2) ||
-                                    (column == 1 && row <= 2);
+        map = new char*[rows]; // dynamic memory
 
-                bool interiorWall = !startingArea &&
-                    ((row == rows - 2 && column == columns - 2) ||
-                     std::rand() % 5 == 0);
+        for (int i = 0; i < rows; i++) {
+            map[i] = new char[cols];
 
-                map[index(row, column)] = (border || interiorWall) ? '#' : ' ';
+            for (int j = 0; j < cols; j++) {
+                if (i == 0 || i == rows - 1 || j == 0 || j == cols - 1) {
+                    map[i][j] = '#';
+                } else if (rand() % 5 == 0) {
+                    map[i][j] = '#';
+                } else {
+                    map[i][j] = ' ';
+                }
             }
         }
+
+        map[1][1] = ' ';  // player's starting position is overridden by empty space
     }
 
+    // destructor
     ~Room() {
+        for (int i = 0; i < rows; i++) {
+            delete[] map[i];
+        }
+
         delete[] map;
     }
 
-    Room(const Room&) = delete;
-    Room& operator=(const Room&) = delete;
+    // checks if it selected space is a wall
+    bool isWall(int r, int c) const {
+        return map[r][c] == '#';
 
-    bool isWall(int row, int column) const {
-        if (row < 0 || row >= rows || column < 0 || column >= columns) {
-            return true;
-        }
-
-        return map[index(row, column)] == '#';
-    }
-
-    void draw(int playerRow, int playerColumn) const {
-        for (int row = 0; row < rows; ++row) {
-            for (int column = 0; column < columns; ++column) {
-                if (row == playerRow && column == playerColumn) {
-                    std::cout << '@';
+    // draws the visual-- checks first for player, then creates the rest of the map
+    void draw(int playerRow, int playerCol) const {
+        for (int i = 0; i < rows; i++) {
+            for (int j = 0; j < cols; j++) {
+                if (i == playerRow && j == playerCol) {
+                    cout << '@';
                 } else {
-                    std::cout << map[index(row, column)];
+                    cout << map[i][j];
                 }
             }
-            std::cout << '\n';
+            cout << endl;
         }
     }
 };
 
+
+
 class Player {
+    
 private:
-    int row = 1;
-    int column = 1;
+    int row;
+    int col;
 
 public:
+    // player starting position set to (1,1); that coord will always be empty
+    Player() { 
+        row = 1;
+        col = 1;
+    }
+
     int getRow() const {
         return row;
     }
 
-    int getColumn() const {
-        return column;
+    int getCol() const {
+        return col;
     }
 
+    // movement 
     void move(char key, const Room& room) {
-        int nextRow = row;
-        int nextColumn = column;
+        int newRow = row;
+        int newCol = col;
 
+        // allows for wasd input 
         switch (key) {
-            case 'w': --nextRow; break;
-            case 'a': --nextColumn; break;
-            case 's': ++nextRow; break;
-            case 'd': ++nextColumn; break;
+            case 'w': newRow--; break;
+            case 'a': newCol--; break;
+            case 's': newRow++; break;
+            case 'd': newCol++; break;
             default: return;
         }
 
-        if (!room.isWall(nextRow, nextColumn)) {
-            row = nextRow;
-            column = nextColumn;
+        // stops if hit wall
+        if (!room.isWall(newRow, newCol)) {
+            row = newRow;
+            col = newCol;
         }
     }
 };
 
-int main() {
-    int rows;
-    int columns;
 
-    std::cout << "Enter the number of rows and columns (at least 3 each): ";
-    if (!(std::cin >> rows >> columns) || rows < 3 || columns < 3) {
-        std::cout << "Please enter two whole numbers of at least 3.\n";
+
+int main() {
+    srand(time(nullptr)); // rng for wall generation
+
+    int rows, cols;
+
+    cout << "Enter number of rows: ";
+    cin >> rows;
+
+    cout << "Enter number of columns: ";
+    cin >> cols;
+
+    if (rows < 3 || cols < 3) {
+        cout << "Map must be at least 3 by 3." << endl;
         return 1;
     }
 
-    std::srand(static_cast<unsigned int>(std::time(nullptr)));
-
-    Room room(rows, columns);
+    Room room(rows, cols);
     Player player;
 
-    room.draw(player.getRow(), player.getColumn());
-
     char key;
+
+    room.draw(player.getRow(), player.getCol());
+
     while (true) {
-        std::cout << "Move (w/a/s/d) or quit (q): ";
-        if (!(std::cin >> key) || key == 'q') {
+        cout << "Move (w/a/s/d) or quit (q): ";
+        cin >> key;
+
+        if (key == 'q') {
             break;
         }
 
-        if (key == 'w' || key == 'a' || key == 's' || key == 'd') {
-            player.move(key, room);
-            room.draw(player.getRow(), player.getColumn());
-        } else {
-            std::cout << "Use w, a, s, d, or q.\n";
-        }
+        player.move(key, room);
+        room.draw(player.getRow(), player.getCol());
     }
 
     return 0;
