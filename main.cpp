@@ -48,6 +48,7 @@ public:
     // checks if it selected space is a wall
     bool isWall(int r, int c) const {
         return map[r][c] == '#';
+    }
 
     // draws the visual-- checks first for player, then creates the rest of the map
     void draw(int playerRow, int playerCol) const {
@@ -67,7 +68,7 @@ public:
 
 
 class Player {
-    
+
 private:
     int row;
     int col;
